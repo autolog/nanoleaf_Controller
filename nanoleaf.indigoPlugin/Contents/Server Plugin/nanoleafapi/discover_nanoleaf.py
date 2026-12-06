@@ -32,7 +32,7 @@ def discover_nanoleafs(overriddenHostIpAddress, seek_time=10.0):
     req = '\r\n'.join(req).encode('utf-8')
 
     # Start of inline definition
-    def check_for_nanoleaf(r):
+    def check_for_nanoleaf(r, source_address):
         # discovered_nanoleafs = dict()
         if any(nanoleaf in r for nanoleaf in SSDP_LIST):  # See http://net-informations.com/python/basics/multiple.htm
             pass
@@ -54,6 +54,10 @@ def discover_nanoleafs(overriddenHostIpAddress, seek_time=10.0):
                 nanoleaf_device_id = line.replace("nl-deviceid:", "").strip()
             if "nl-devicename" in line:
                 nanoleaf_device_name = line.replace("nl-devicename:", "").strip()
+
+        # Fallback: use the UDP source IP when the Location header is absent
+        if nanoleaf_ip_address == '' and source_address is not None:
+            nanoleaf_ip_address = source_address[0]
 
         if nanoleaf_device_id != "" and nanoleaf_ip_address != "":
             nanoleaf_mac = ""
@@ -104,9 +108,9 @@ def discover_nanoleafs(overriddenHostIpAddress, seek_time=10.0):
         try:
             ready = select.select([sock], [], [], 5)
             if ready[0]:
-                response = sock.recv(1024).decode("utf-8")
+                response, source_address = sock.recvfrom(1024)
                 # print(u"Response:\n{0}\n------------------------".format(response))
-                result = check_for_nanoleaf(response)
+                result = check_for_nanoleaf(response.decode("utf-8"), source_address)
                 if len(result) > 0:
                     print(f"=================> Discovered Nanoleaf: {result}")
                     discovered_nanoleafs.update(result)
